@@ -4,6 +4,9 @@ import { Diagrams } from "@/components/exhibit";
 import { Mini } from "@/components/mini";
 import { fmtUsd, fmtPct } from "@/lib/fmt";
 
+// Latest row that has this value: the newest day can be missing a field until the source catches up.
+const lastVal = (rows: Record<string, unknown>[], k: string) => [...rows].reverse().find((r) => r[k] != null)?.[k];
+
 export const revalidate = 21600; // data updates daily; cache 6h so each view does not query Neon
 
 type R = Record<string, unknown>;
@@ -38,7 +41,7 @@ export default async function Home() {
       note: "Each token's totalSupply() on the chain, daily.", chart: { kind: "columns", data: stables, x: "day", y: "supply", group: "token" } },
     { id: "capital", label: "Capital on chain", value: fmtUsd(n(cl?.capital_onchain_usd)),
       note: "USDG minted on the chain plus ETH bridged from Ethereum.", chart: { kind: "areas", data: cap, x: "day", ys: ["usdg_native", "eth_bridged_usd"] } },
-    { id: "txns", label: "Transactions a day", value: n(bsl?.txns).toLocaleString(),
+    { id: "txns", label: "Transactions a day", value: n(lastVal(bs, "txns")).toLocaleString(),
       note: "From Blockscout.", chart: { kind: "area", data: bs, x: "day", y: "txns", fmt: "raw" } },
     { id: "global", label: "Stablecoins, all chains", value: fmtUsd(n(sg?.supply_usd)), change: yearAgo(stableGlobal, "day", "supply_usd"),
       note: "The market Earn and the chain grow with. DeFiLlama, weekly.", chart: { kind: "area", data: stableGlobal, x: "day", y: "supply_usd" } },
@@ -60,10 +63,10 @@ export default async function Home() {
           <div className="minis">
             <Mini href="/earn#flows" where="Robinhood Earn" label="Earn deposits last week" value={fmtUsd(n(d?.deposited_usd))} data={dep} x="week" y="deposited_usd" kind="bars" />
             <Mini href="/earn#users" where="Robinhood Earn" label="Earn users last week" value={n(d?.active_users).toLocaleString()} data={dep} x="week" y="active_users" />
-            <Mini href="/chain#accounts" where="Robinhood Chain" label="Active accounts a day" value={n(bsl?.active_accounts).toLocaleString()} data={bs} x="day" y="active_accounts" />
-            <Mini href="/chain#gas" where="Robinhood Chain" label="Gas fees a day" value={fmtUsd(n(bsl?.fees_usd))} data={bs} x="day" y="fees_usd" kind="bars" />
+            <Mini href="/chain#accounts" where="Robinhood Chain" label="Active accounts a day" value={n(lastVal(bs, "active_accounts")).toLocaleString()} data={bs} x="day" y="active_accounts" />
+            <Mini href="/chain#gas" where="Robinhood Chain" label="Gas fees a day" value={fmtUsd(n(lastVal(bs, "fees_usd")))} data={bs} x="day" y="fees_usd" kind="bars" />
             <Mini href="/chain#fee-share" where="Robinhood Chain" label="Finance share of app fees" value={fmtPct(n(last(fin)?.share))} data={fin} x="week" y="share" />
-            <Mini href="/chain#wallets" where="Robinhood Chain" label="New smart wallets a day" value={n(bsl?.new_aa_wallets).toLocaleString()} data={bs} x="day" y="new_aa_wallets" kind="bars" />
+            <Mini href="/chain#wallets" where="Robinhood Chain" label="New smart wallets a day" value={n(lastVal(bs, "new_aa_wallets")).toLocaleString()} data={bs} x="day" y="new_aa_wallets" kind="bars" />
           </div>
         </section>
 

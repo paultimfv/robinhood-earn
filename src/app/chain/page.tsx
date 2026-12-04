@@ -3,6 +3,9 @@ import { Panel, Table } from "@/components/charts";
 import { Explorer, Linked, Rail, type Metric } from "@/components/explorer";
 import { fmtUsd, fmtPct } from "@/lib/fmt";
 
+// Latest row that has this value: the newest day can be missing a field until the source catches up.
+const lastVal = (rows: Record<string, unknown>[], k: string) => [...rows].reverse().find((r) => r[k] != null)?.[k];
+
 export const revalidate = 21600; // data updates daily; cache 6h so each view does not query Neon
 
 type R = Record<string, unknown>;
@@ -26,6 +29,8 @@ export default async function ChainPage() {
   const finShare = n(buckets.find((b) => String(b.week) === lastWeek && b.bucket === "finance")?.share);
   const finWeek = finw.filter((r) => String(r.week) === String(last(finw)?.week ?? "")).reduce((a, r) => a + n(r.fees_usd), 0);
   const day = String(bsl?.day ?? "").slice(0, 10);
+  const md = String([...bs].reverse().find((r) => r.sequencer_margin_usd != null)?.day ?? "").slice(0, 10);
+  const marginDay = md ? `${Number(md.slice(8, 10))} ${MON[Number(md.slice(5, 7)) - 1]} ${md.slice(0, 4)}` : "n/a";
   const asOf = day ? `${Number(day.slice(8, 10))} ${MON[Number(day.slice(5, 7)) - 1]} ${day.slice(0, 4)}` : "";
 
   const money: Metric[] = [
@@ -37,16 +42,16 @@ export default async function ChainPage() {
       note: "USDG minted on the chain plus ETH bridged from Ethereum.", chart: { kind: "areas", data: cap, x: "day", ys: ["usdg_native", "eth_bridged_usd"] } },
   ];
   const activity: Metric[] = [
-    { id: "txns", node: { fig: "d2", id: "u" }, label: "Transactions a day", value: n(bsl?.txns).toLocaleString(),
+    { id: "txns", node: { fig: "d2", id: "u" }, label: "Transactions a day", value: n(lastVal(bs, "txns")).toLocaleString(),
       note: "From Blockscout.", chart: { kind: "area", data: bs, x: "day", y: "txns", fmt: "raw" } },
-    { id: "accounts", node: { fig: "d2", id: "u" }, label: "Active accounts a day", value: n(bsl?.active_accounts).toLocaleString(),
+    { id: "accounts", node: { fig: "d2", id: "u" }, label: "Active accounts a day", value: n(lastVal(bs, "active_accounts")).toLocaleString(),
       note: "Active accounts, and the new ones among them. The 11–12 Aug spike was a one-off wave of new accounts.", chart: { kind: "line", data: bs, x: "day", ys: ["active_accounts", "new_accounts"], fmt: "raw" } },
-    { id: "wallets", node: { fig: "d2", id: "u" }, label: "New smart wallets a day", value: n(bsl?.new_aa_wallets).toLocaleString(),
+    { id: "wallets", node: { fig: "d2", id: "u" }, label: "New smart wallets a day", value: n(lastVal(bs, "new_aa_wallets")).toLocaleString(),
       note: "ERC-4337 smart wallets created each day.", chart: { kind: "area", data: bs, x: "day", y: "new_aa_wallets", fmt: "raw" } },
-    { id: "gas", node: { fig: "d2", id: "gas" }, label: "Gas fees a day", value: fmtUsd(n(bsl?.fees_usd)),
+    { id: "gas", node: { fig: "d2", id: "gas" }, label: "Gas fees a day", value: fmtUsd(n(lastVal(bs, "fees_usd"))),
       note: "Paid to the sequencer, in dollars. The early-September spike is real: 1,400–3,300 ETH a day.", chart: { kind: "area", data: bs, x: "day", y: "fees_usd" } },
-    { id: "margin", node: { fig: "d2", id: "rm" }, label: "Sequencer margin a day", value: fmtUsd(n(bsl?.sequencer_margin_usd)),
-      note: "Gas fees minus what the chain pays Ethereum to post its data.", chart: { kind: "area", data: bs.filter((r) => r.sequencer_margin_usd != null), x: "day", y: "sequencer_margin_usd" } },
+    { id: "margin", node: { fig: "d2", id: "rm" }, label: "Sequencer margin a day", value: fmtUsd(n(lastVal(bs, "sequencer_margin_usd"))),
+      note: `Gas fees minus what the chain pays Ethereum to post its data. Through ${marginDay}.`, chart: { kind: "area", data: bs.filter((r) => r.sequencer_margin_usd != null), x: "day", y: "sequencer_margin_usd" } },
     { id: "fee-share", node: { fig: "d2", id: "a3" }, label: "Finance share of app fees", value: fmtPct(finShare),
       note: "App fees by type, weekly, from DeFiLlama. Finance is lending, curators, RWA, yield and payments; speculation is trading, perps, prediction markets and launchpads.", chart: { kind: "share", data: buckets, x: "week", y: "share", group: "bucket" } },
     { id: "lending-fees", node: { fig: "d2", id: "a3" }, label: "Lending and Earn fees, last week", value: fmtUsd(finWeek),
